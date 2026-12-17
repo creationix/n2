@@ -74,3 +74,9 @@ luajit lua/n2.test.lua
 ## Specification
 
 For detailed information on the binary format, type system, and encoding rules, please see [SPEC.md](SPEC.md).
+
+## File viewer
+
+[Open the N₂ viewer](https://n2.revision.site/#viewer) to inspect a local file or try the sample documents. From the repository root, serve the static site with `python3 -m http.server 8000 --directory www`. The site has no build step.
+
+Run `bun ts/samples.ts` to regenerate the synthetic samples with the reference encoder and `bun test ts/viewer.test.ts` to compare the inspector with the reference decoder. The inspector reads local files in 256-byte blocks. Examples download in full before inspection.
