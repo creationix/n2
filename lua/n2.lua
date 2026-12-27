@@ -134,8 +134,22 @@ local function reverse(iter, obj)
   end
 end
 
--- Given a double value, split it into a base and power of 10.
+-- The shortest digits that read back as the same number.
+---@param val number
+---@return string
+local function shortest(val)
+  for precision = 14, 16 do
+    local str = string.format('%.' .. precision .. 'g', val)
+    if tonumber(str) == val then
+      return str
+    end
+  end
+  return string.format('%.17g', val)
+end
+
+-- Given a double value, split it into a whole base and power of 10.
 -- For example, 1234.5678 would be split into 12345678 and -4.
+-- A base with more than 15 digits is an int64_t, so that none are lost.
 local function split_number(val)
   if val == 0 then
     return 0, 0
@@ -143,42 +157,18 @@ local function split_number(val)
   if type(val) ~= 'number' then
     error('Expected a number, got ' .. type(val))
   end
-  local str = tostring(val)
-  -- Check if the number is in scientific notation
-  if str:find 'e' then
-    -- Split the string into base and exponent
-    local base, exponent = str:match '(-?[%d%.]+)e([+-]?%d+)'
-    if not base or not exponent then
-      error('Invalid number format: ' .. str)
-    end
-    exponent = tonumber(exponent)
-    -- Check for decimal in base
-    local decimal_pos = base:find('.', 1, true)
-    if decimal_pos then
-      -- Remove the decimal point
-      base = base:gsub('%.', '')
-      -- Count the number of digits after the decimal point
-      local decimal_count = #base - (decimal_pos - 1)
-      -- Adjust the exponent accordingly
-      exponent = exponent - decimal_count
-    end
-    return tonumber(base), exponent
+  if val ~= val or val == 1 / 0 or val == -1 / 0 then
+    error('N2 has no encoding for ' .. tostring(val))
   end
-  local decimal_pos = str:find '%.'
-  if decimal_pos then
-    -- Remove the decimal point
-    local base = str:gsub('%.', '')
-    -- Adjust the exponent accordingly
-    return tonumber(base), decimal_pos - #str
+  local sign, whole, fraction, exponent = shortest(val):match '^(-?)(%d+)%.?(%d*)e?([-+]?%d*)$'
+  local digits = (whole .. fraction):gsub('^0+', '')
+  local trimmed = digits:gsub('0+$', '')
+  local power = (tonumber(exponent) or 0) - #fraction + #digits - #trimmed
+  local base = tonumber(trimmed)
+  if #trimmed > 15 then
+    base = I64(tonumber(trimmed:sub(1, -10))) * 1000000000 + tonumber(trimmed:sub(-9))
   end
-  -- Count trailing zeroes
-  local zeroes_pos, _, zeroes = str:find '(0+)U?L?L?$'
-  if zeroes_pos then
-    local base = str:sub(1, zeroes_pos - 1)
-    local exponent = #zeroes
-    return tonumber(base), exponent
-  end
-  return val, 0
+  return sign == '-' and -base or base, power
 end
 
 ---@param val table
@@ -392,6 +382,10 @@ local key_cache = setmetatable({}, { __mode = 'k' })
 local function makeKey(val, depth)
   depth = depth or 2
   if depth <= 0 or type(val) ~= 'table' then
+    if type(val) == 'number' then
+      -- tostring gives different numbers the same key when their first 14 digits match
+      return string.format('%.17g', val)
+    end
     return type(val) == 'string' and string.format('%q', val) or tostring(val)
   end
   local key
@@ -476,7 +470,7 @@ local function encode(root_val, write)
   ---@param val number
   local function encode_number(val)
     local base, power = split_number(val)
-    if power < 0 or val > 0x7FFFFFFFFFFFFFFF or val < -0x8000000000000000 then
+    if power < 0 or val >= 0x8000000000000000 or val < -0x8000000000000000 then
       -- If the number has a decimal component or is too big, we have to encode it as a float
       encode_float(val, base, power)
       return
