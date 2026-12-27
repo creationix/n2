@@ -24,14 +24,34 @@ test("splitting numbers", () => {
   expect(splitNumber(1.2345e-10)).toEqual([12345, -14])
   expect(splitNumber(-1.2345e-10)).toEqual([-12345, -14])
   expect(splitNumber(1.2345e10)).toEqual([12345, 6])
-  expect(splitNumber(Math.PI)).toEqual([31415926535898, -13]);
+  expect(splitNumber(Math.PI)).toEqual([3141592653589793, -15]);
+  expect(splitNumber(0.1 + 0.2)).toEqual([30000000000000004n, -17]);
 
   for (let i = -200; i <= 200; i++) {
     expect(splitNumber(0)).toEqual([0, 0])
-    expect(splitNumber(10 ** i)).toEqual([1, i])
-    expect(splitNumber(314 * 10 ** i)).toEqual([314, i])
-    expect(splitNumber(12345678912345 * 10 ** i)).toEqual([12345678912345, i])
+    expect(splitNumber(Number(`1e${i}`))).toEqual([1, i])
+    expect(splitNumber(Number(`314e${i}`))).toEqual([314, i])
+    expect(splitNumber(Number(`12345678912345e${i}`))).toEqual([12345678912345, i])
   }
+});
+
+test("Numbers come back exactly", () => {
+  const numbers = [0.1 + 0.2, Math.PI, 1 / 3, Number.MAX_VALUE, Number.MIN_VALUE, 12345678901234.5, 123456789012345.6, 1234567890123456.5]
+  let seed = 7
+  for (let i = 0; i < 10000; i++) {
+    seed = (Math.imul(seed, 1664525) + 1013904223) | 0
+    numbers.push((seed / 2 ** 31 + i) * 10 ** ((i % 600) - 300))
+  }
+  // Whole numbers past 2^53 can be read as bigints
+  for (const n of numbers) {
+    expect(Number(decode(encode(n)))).toBe(n)
+    expect(Number(decode(encode(-n)))).toBe(-n)
+  }
+  expect(decode(encode([0.1 + 0.2, 0.3]))).toEqual([0.1 + 0.2, 0.3])
+});
+
+test("Numbers without an encoding are errors", () => {
+  for (const n of [NaN, Infinity, -Infinity]) expect(() => encode(n)).toThrow("no encoding")
 });
 
 test("Encodes primitive values", () => {

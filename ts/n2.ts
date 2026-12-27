@@ -277,7 +277,7 @@ export function encode(value: unknown): Uint8Array {
     }
   }
 
-  function encodeDecimal(base: number, power: number) {
+  function encodeDecimal(base: number | bigint, power: number) {
     writeSignedVarInt(NUM, base)
     writeSignedVarInt(EXT, power)
   }
@@ -286,7 +286,7 @@ export function encode(value: unknown): Uint8Array {
     writeSignedVarInt(NUM, num)
   }
 
-  function signedVarIntSize(value: number): number {
+  function signedVarIntSize(value: number | bigint): number {
     if (value >= -14 && value < 14) {
       return 1
     } else if (value >= -0x80 && value < 0x80) {
@@ -381,50 +381,20 @@ export function encode(value: unknown): Uint8Array {
   }
 }
 
-// Input is an integer string.
-// returns base and number of zeroes that were trimmed
-function trimZeroes(str: string): [number, number] {
-  const trimmed = str.replace(/0+$/, "")
-  const zeroCount = str.length - trimmed.length
-  return [parseInt(trimmed, 10), zeroCount]
-}
-
-// Given a double value, split it into a base and power of 10.
-// For example, 1234.5678 would be split into 12345678 and -4.
-export function splitNumber(val: number): [number, number] {
-  if (Number.isInteger(val)) {
-    if (Math.abs(val) < 10) {
-      return [val, 0]
-    }
-    if (Math.abs(val) < 9.999999999999999e20) {
-      return trimZeroes(val.toString())
-    }
-  }
-  // Try decimal representation first
-  const decStr = val.toPrecision(14).match(/^([-+]?\d+)(?:\.(\d+))?$/)
-  if (decStr) {
-    const b1 = parseInt((decStr[1] ?? "") + (decStr[2] ?? ""), 10)
-    const e1 = -(decStr[2]?.length ?? 0)
-    if (e1 === 0) {
-      return [b1, 0]
-    }
-    const [b2, e2] = splitNumber(b1)
-    return [b2, e1 + e2]
-  }
-  // Then try scientific notation
-  const sciStr = val
-    .toExponential(14)
-    .match(/^([+-]?\d+)(?:\.(\d+))?(?:e([+-]?\d+))$/)
-  if (sciStr) {
-    // Count the decimal places
-    const e1 = -(sciStr[2]?.length ?? 0)
-    // Parse the exponent
-    const e2 = parseInt(sciStr[3] ?? "0", 10)
-    // Parse left of e as integer with zeroes trimmed
-    const [b1, e3] = trimZeroes(sciStr[1] + (sciStr[2] ?? ""))
-    return [b1, e1 + e2 + e3]
-  }
-  throw new Error(`Invalid number format: ${val}`)
+// Splits a finite number into a whole base and a power of 10, from the shortest
+// digits that read back as the same number: 1234.5678 is 12345678 and -4.
+// A base outside the safe integers, which can have 17 digits, is a bigint so
+// that none of them are lost.
+export function splitNumber(val: number): [number | bigint, number] {
+  if (Number.isInteger(val) && Math.abs(val) < 10) return [val, 0]
+  const match = /^(-?\d+)(?:\.(\d+))?(?:e([-+]\d+))?$/.exec(String(val))
+  if (!match) throw new Error(`N2 has no encoding for ${val}`)
+  const fraction = match[2] ?? ""
+  const digits = match[1] + fraction
+  const text = digits.replace(/(\d)0+$/, "$1")
+  const base = Number(text)
+  const power = Number(match[3] ?? 0) - fraction.length + digits.length - text.length
+  return [Number.isSafeInteger(base) ? base : BigInt(text), power]
 }
 
 export function decode(buffer: Uint8Array): unknown {

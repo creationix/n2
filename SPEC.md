@@ -251,6 +251,10 @@ Decimals are encoded as **base × 10^exponent** using `NUM` for the base and `EX
 | `-100000` | `(EXT+5 NUM-1)`   | `<01 2a>`      |
 | `3.14`    | `(EXT-2 NUM+314)` | `<3a01 1d 23>` |
 
+The base has room for the 17 digits that a 64-bit float can need, so an encoder should write enough digits to read back the same float.
+
+`NaN` and the infinities have no encoding. An encoder should report an error for them.
+
 ### REF - Constants and Dictionary References
 
 Use `REF` for built-in constants or shared dictionary values.  The `delete` value is used to delete entries in append maps.
