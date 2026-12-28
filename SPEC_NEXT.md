@@ -1,5 +1,7 @@
 # N₂ v2 Format Specification
 
+> **Draft, not implemented.** This layout is incompatible with [SPEC.md](SPEC.md), which describes the format that the libraries here read and write.
+
 This document details the binary format, encoding rules, and type system of N₂ v2.
 
 ## 1. Format Overview
