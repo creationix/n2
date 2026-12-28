@@ -7,6 +7,8 @@
 
 **N₂** (Nitrogen) is a binary format designed for **instant access to massive datasets**. It enables applications—especially remote workers, edge functions, and CLI tools—to query gigabytes of data with **near-zero startup latency** by reading only the bytes strictly required for the query.
 
+> **Status:** indexes and appends are designed, but not implemented. The encoders and the decoder here cover plain values, pointers, string chains and schema maps. Until indexes are written, finding a key means scanning its map, and until appends are, changing a document means encoding it again. What the text below says of either describes the design. [SPEC.md](SPEC.md#implementation-status) has the details.
+
 ### The Problem: Latency at Scale
 Loading large datasets (e.g., 500MB+) in serverless environments or remote workers is prohibitive. Traditional formats like JSON, MessagePack, or Protocol Buffers require **parsing the entire file** before you can access a single value. This causes massive CPU and memory spikes, killing cold-start performance.
 
@@ -48,7 +50,7 @@ This repository contains N₂ encoders in multiple languages:
 - **Location**: `ts/n2.ts`
 - **Tests**: `ts/n2.test.ts`
 - **Runtime**: Bun
-- **Purpose**: Reference encoder with comprehensive test suite
+- **Purpose**: Reference encoder and decoder with comprehensive test suite
 
 Run TypeScript tests:
 
@@ -73,7 +75,7 @@ luajit lua/n2.test.lua
 
 ## Specification
 
-For detailed information on the binary format, type system, and encoding rules, please see [SPEC.md](SPEC.md).
+For detailed information on the binary format, type system, and encoding rules, please see [SPEC.md](SPEC.md). [SPEC_NEXT.md](SPEC_NEXT.md) is a draft of a different, incompatible layout that nothing here reads or writes.
 
 ## File viewer
 

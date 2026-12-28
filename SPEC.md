@@ -2,6 +2,21 @@
 
 This document details the binary format, encoding rules, and type system of N₂.
 
+## Implementation Status
+
+Not everything in this document is implemented yet:
+
+| Variant | TypeScript decoder | TypeScript and Lua encoders |
+|---------|--------------------|-----------------------------|
+| Integers, decimals, strings, bytes, lists, maps, pointers, built-in references | Read | Written |
+| String chains (`EXT(0) STR`) | Read | Written by TypeScript only |
+| Schema maps | Read | Written |
+| Append strings, bytes, lists and maps (`EXT(off)` to a prefix) | Error | Never written |
+| Indexed lists and maps, with or without a prefix or schema (two or three `EXT`) | Error | Never written |
+| User-defined references, and `delete` | Error | Never written |
+
+The Lua library has no decoder.
+
 ## Format Overview
 
 N₂ uses a **reverse TLV** (Type-Length-Value) encoding: values are written first, then their length, then the type header. This enables efficient forward iteration and random access.
